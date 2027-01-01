@@ -38,7 +38,7 @@ Never leave loose "wip", "fix typo" or "address review" commits in what goes up:
 
 ## Version bump
 
-When a ticket changes behaviour, its last commit bumps `version` in that repo's `package.json` with SemVer (major: incompatible change; minor: new behaviour; patch: fix). Pick the number and state it in the summary (inside the task delivery flow there is no need to wait for an answer). In flyavg-api the version also stamps the published OpenAPI document. Commit: `chore(AVG-<n>): bump version to <x.y.z>`.
+When a ticket changes behaviour, its last commit bumps `version` in that repo's `package.json` with SemVer (minor: new behaviour; patch: fix; major only when Mário asks for it, see the `delivery` skill). Pick the number and state it in the summary (inside the task delivery flow there is no need to wait for an answer). In flyavg-api the version also stamps the published OpenAPI document. The CHANGELOG entry and the release notes go in the same commit (`delivery` skill). Commit: `chore(AVG-<n>): bump version to <x.y.z>`.
 
 ## No trailers (inviolable)
 
@@ -47,6 +47,6 @@ Never include tool trailers in a commit message:
 - `Co-Authored-By: ...` added by a tool (Claude, Cursor, Copilot)
 - `Generated with ...`, `Generated-by: ...`, `Made-with: ...`
 
-The `commit-msg` hook in `.githooks/` strips them, but write messages without them in the first place. Enable the hooks once per clone: `git config core.hooksPath .githooks`.
+The `commit-msg` hook in `.githooks/` refuses a commit that carries them, or whose author or committer is an AI tool; `pre-push` and the `AI attribution` workflow check again. Nothing is stripped: remove the lines and commit again. Enable the hooks once per clone: `git config core.hooksPath .githooks`.
 
 The `pre-commit` hook blocks `CLAUDE.md`, `CLAUDE.local.md` and `.claude/settings.local.json`. Agent instructions live in `.claude/skills/`, which is versioned.

@@ -48,6 +48,7 @@ git config core.hooksPath .githooks
 | `format` / `format:check`          | Prettier write / check                                               |
 | `test` / `test:watch` / `test:cov` | Vitest (jsdom, Testing Library, MSW) once / watch / with coverage    |
 | `test:e2e`                         | Playwright smoke against a fresh build on `vite preview`             |
+| `ci:local`                         | Every check except `test:e2e`: the `pre-push` hook runs it           |
 | `api:types` / `api:types:check`    | Generate the API types from the OpenAPI document / fail when stale   |
 
 Checks, cheap to expensive: `typecheck` → `lint:check` → `format:check` → `test` → `build` →

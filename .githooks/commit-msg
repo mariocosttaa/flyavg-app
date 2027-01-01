@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
-# Remove os trailers que as ferramentas de IA injectam na mensagem de commit
-# (Claude Code, Cursor, Copilot). Apanha qualquer linha Co-Authored-By /
-# Made-with / Generated-by que refira um desses serviços.
-#
-# Igual ao dos repos de aplicação — é o mesmo ficheiro, de propósito: um hook
-# que divergisse entre repos seria um hook em que não se pode confiar.
+# Refuses a commit whose message carries AI attribution (Co-Authored-By of an AI
+# tool, Generated-by, Made-with, AI session links) or whose author or committer is
+# an AI tool. It blocks instead of stripping: nothing is changed in silence.
+# The patterns live in ai-attribution.sh, shared with pre-push and CI.
 
-COMMIT_MSG_FILE="$1"
+. "$(dirname "$0")/ai-attribution.sh"
 
-sed -i '' \
-  -e '/^Co-[Aa]uthored-[Bb]y:.*noreply@anthropic\.com/d' \
-  -e '/^Co-[Aa]uthored-[Bb]y:.*cursoragent@cursor\.com/d' \
-  -e '/^Co-[Aa]uthored-[Bb]y:.*copilot/Id' \
-  -e '/^Made-with:.*/Id' \
-  -e '/^Generated-by:.*/Id' \
-  -e '/^🤖 Generated with/d' \
-  "$COMMIT_MSG_FILE"
+blocked=0
 
-# Tira as linhas em branco que sobram depois de remover os trailers.
-perl -i -0pe 's/\n+$/\n/' "$COMMIT_MSG_FILE"
+if ai_message_lines <"$1"; then
+  echo ""
+  echo "✖ commit blocked: AI attribution in the commit message (lines above)."
+  blocked=1
+fi
+
+for who in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
+  if printf '%s\n' "${who% *}" | sed 's/ [0-9]*$//' | ai_identity_lines; then
+    echo "✖ commit blocked: AI author or committer (identity above)."
+    echo "  Set your own: git config user.name '...' && git config user.email '...'"
+    blocked=1
+    break
+  fi
+done
+
+if [ "$blocked" -eq 1 ]; then
+  echo "  Remove the lines and commit again. Your message is in .git/COMMIT_EDITMSG."
+  exit 1
+fi
