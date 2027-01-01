@@ -1,0 +1,147 @@
+# Creates the annotated tag vX.Y.Z and its GitHub Release when master receives a
+# new version. Cloud sessions can push branches but not tags or Releases, so
+# GitHub does this part of the delivery. Idempotent: a version that already has
+# its tag and Release is left alone.
+name: Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: SHA completo de um commit de master a marcar com a versão que tem (vazio = o último de master)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+# One group per commit: a shared group would cancel a pending run when a third
+# push arrives, and that version would never be tagged. The script copes with
+# two runs at once (a rejected tag push or an existing Release is re-read).
+concurrency:
+  group: release-${{ github.sha }}-${{ inputs.commit }}
+  cancel-in-progress: false
+
+env:
+  # Where the version lives: package.json or a plain VERSION file.
+  VERSION_FILE: package.json
+  # Release title when the notes have no "# Title" first line.
+  TITLE_PREFIX: ''
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || (github.event_name == 'workflow_dispatch' && 'master') || github.sha }}
+          fetch-depth: 0
+
+      - name: Tag and Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          sha=$(git rev-parse HEAD)
+          git fetch --quiet origin master
+          if ! git merge-base --is-ancestor "$sha" origin/master; then
+            echo "::error::O commit $sha não está em master."
+            exit 1
+          fi
+
+          case "$VERSION_FILE" in
+            package.json) version=$(node -p "require('./package.json').version") ;;
+            *) version=$(tr -d '[:space:]' < "$VERSION_FILE") ;;
+          esac
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versão inválida em $VERSION_FILE: '$version'."
+            exit 1
+          fi
+          tag="v$version"
+
+          # The commit the tag points to (peeled for annotated tags), or empty.
+          remote_tag_sha() {
+            git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" \
+              | awk '{ sha = $1 } $2 ~ /\^\{\}$/ { peeled = $1 } END { print (peeled != "" ? peeled : sha) }'
+          }
+
+          tag_sha=$(remote_tag_sha)
+          if [ -z "$tag_sha" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+            git tag -d "$tag" > /dev/null 2>&1 || true
+            git tag -a "$tag" -m "$tag" "$sha"
+            if git push origin "refs/tags/$tag"; then
+              echo "Tag $tag criada em $sha."
+              tag_sha=$sha
+            else
+              tag_sha=$(remote_tag_sha)
+              if [ -z "$tag_sha" ]; then
+                echo "::error::Não foi possível enviar a tag $tag."
+                exit 1
+              fi
+              echo "A tag $tag foi criada por outro caminho entretanto."
+            fi
+          elif [ "$tag_sha" != "$sha" ]; then
+            echo "::notice::A versão continua $version: a tag $tag já existe em ${tag_sha:0:7} e fica onde está."
+          fi
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "A Release $tag já existe."
+            exit 0
+          fi
+
+          git cat-file -e "$tag_sha^{commit}" 2> /dev/null || git fetch --quiet origin "$tag_sha"
+          notes=$(mktemp)
+          if git cat-file -e "$tag_sha:releases/$tag.md" 2> /dev/null; then
+            git show "$tag_sha:releases/$tag.md" > "$notes"
+          elif git cat-file -e "$tag_sha:CHANGELOG.md" 2> /dev/null; then
+            # The CHANGELOG section of this version: "## [1.2.0] - date",
+            # "## 1.2.0 (date)" or "## 1.2.0", up to the next "## ".
+            changelog=$(mktemp)
+            git show "$tag_sha:CHANGELOG.md" > "$changelog"
+            awk -v v="$version" '
+              /^## / {
+                if (found) exit
+                line = $0; gsub(/[][()]/, " ", line); split(line, w, " ")
+                sub(/^v/, "", w[2])
+                if (w[2] == v) { found = 1; next }
+              }
+              found { print }
+            ' "$changelog" > "$notes"
+            if git cat-file -e "$tag_sha:releases" 2> /dev/null; then
+              echo "::warning::Falta releases/$tag.md: a Release leva a secção do CHANGELOG."
+            fi
+          fi
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::warning::Sem notas para $tag."
+            echo "Versão $tag." > "$notes"
+          fi
+
+          first=$(grep -m1 '[^[:space:]]' "$notes" || true)
+          if [[ "$first" == '# '* ]]; then
+            title=${first#'# '}
+          else
+            title="${TITLE_PREFIX}${tag}"
+          fi
+
+          # Only the highest version is marked Latest, so a late Release for an
+          # older tag never takes it from the newest one.
+          newest=$(git ls-remote --tags --refs origin 'refs/tags/v*' \
+            | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
+          latest=true
+          if [ -n "$newest" ] && [ "$newest" != "$tag" ]; then
+            latest=false
+          fi
+
+          if gh release create "$tag" --verify-tag --latest="$latest" --title "$title" --notes-file "$notes"; then
+            echo "Release $tag criada: $title."
+          elif gh release view "$tag" > /dev/null 2>&1; then
+            echo "A Release $tag foi criada por outro caminho entretanto."
+          else
+            echo "::error::Não foi possível criar a Release $tag."
+            exit 1
+          fi
