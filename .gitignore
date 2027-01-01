@@ -2,9 +2,8 @@
 node_modules/
 *.log
 
-# Instruções de assistentes de IA fora do repositório: as regras vivem nas skills
-# versionadas em .claude/skills. As definições locais de cada pessoa também ficam fora.
-CLAUDE.md
+# O CLAUDE.md e as skills em .claude/skills são versionados. As definições locais de
+# cada pessoa ficam fora.
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/scheduled_tasks.lock

@@ -49,4 +49,4 @@ Never include tool trailers in a commit message:
 
 The `commit-msg` hook in `.githooks/` refuses a commit that carries them, or whose author or committer is an AI tool; `pre-push` and the `AI attribution` workflow check again. Nothing is stripped: remove the lines and commit again. Enable the hooks once per clone: `git config core.hooksPath .githooks`.
 
-The `pre-commit` hook blocks `CLAUDE.md`, `CLAUDE.local.md` and `.claude/settings.local.json`. Agent instructions live in `.claude/skills/`, which is versioned.
+The `pre-commit` hook blocks `CLAUDE.local.md` and `.claude/settings.local.json`. Agent instructions live in `CLAUDE.md` and `.claude/skills/`, both versioned.
