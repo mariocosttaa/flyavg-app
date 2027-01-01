@@ -15,7 +15,7 @@ description: >
 |---|---|
 | **Folder** | `.claude/skills/git-workflow/` (identical copy in flyavg-api and flyavg-app) |
 | **Skill name** | `flyavg-git` |
-| **Sibling skills** | `flyavg-promote` (promotion chain), `flyavg-pr-summary` (feature summary), the repo's code skill (`flyavg-api-code` or `flyavg-app-code`) and review skill (`flyavg-api-review` or `flyavg-app-review`) |
+| **Sibling skills** | `flyavg-promote` (promotion chain), `flyavg-pr-summary` (feature summary), the repo's code skill (`flyavg-api-code` or `flyavg-app-code`) and review skill (`flyavg-api-review` or `flyavg-app-review`), `delivery` (version, CHANGELOG, release notes), `rasteia-board` (the Board) |
 
 ## Step 0 (mandatory)
 

@@ -54,7 +54,7 @@ description: >
 
 ## Step 0: before going up
 
-1. **Version.** If the ticket changes behaviour, bump `version` in `package.json` as the ticket's last commit (`flyavg-git`, `001-commits.md`). State the chosen number in the summary.
+1. **Version.** If the ticket changes behaviour, bump `version` in `package.json` as the ticket's last commit (`flyavg-git`, `001-commits.md`), with its CHANGELOG entry and release notes (`delivery` skill). On `master`, the `Release` workflow turns that version into the tag and the GitHub Release. State the chosen number in the summary.
 2. **Rebase on `development`:** `git fetch origin && git rebase origin/development`. Never merge the other way.
 3. **Local checks, all green.** The exact scripts are in the repo's code skill; at least lint, typecheck, unit tests, e2e of the touched flows, build and `npm audit --audit-level=high`.
 4. **Review.** The repo's review skill ran and its findings are fixed or explicitly accepted by the user.
